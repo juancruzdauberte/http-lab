@@ -16,6 +16,8 @@ This three-person project builds a small HTTP/1.1 server in C, without framework
 | --- | --- |
 | `GET /` | `200 OK` |
 | `GET /lento` | Waits five seconds, then returns `200 OK`. |
+| `GET /items/42` | `200 OK` with `Item 42`. |
+| `GET /items/42?detalle=1` | `200 OK` with `Item 42 — vista detallada`. |
 | `POST /echo` | `200 OK` with the exact request body (up to 4 KiB, with `Content-Length`). |
 | Unknown path | `404 Not Found` |
 | Unsupported method on a known path | `405 Method Not Allowed`, with `Allow` listing the method supported by that path. |
@@ -34,6 +36,14 @@ curl --http1.1 -i --data-binary 'hello from WSL2' "http://127.0.0.1:${PORT}/echo
 ```
 
 The second command sends a `POST` and should return `200 OK` with `hello from WSL2` as the response body. The server does not store or interpret that body.
+
+### Path and query parameters
+
+```sh
+curl --http1.1 -i "http://127.0.0.1:${PORT}/items/42?detalle=1"
+```
+
+In `/items/:id`, `42` is the path parameter and must contain only ASCII digits. `detalle` is an optional query parameter; its only supported value is `1`. For example, `/items/abc?detalle=1` and `/items/42?detalle=abc` return `400 Bad Request`, while `/items/42/extra?detalle=1` returns `404 Not Found`. Both views are generated without a database.
 
 ### Demo 1: concurrency with complete requests
 
