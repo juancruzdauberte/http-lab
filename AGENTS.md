@@ -11,9 +11,13 @@ Read [README.md](README.md) first. Check the current branch and working tree bef
 
 ### `feat/http` — `http.c`, `http.h`
 
-- `http_handle(int client_fd)` reads one bounded request through `\r\n\r\n`. A header can span several `recv` calls.
+- `http_handle(int client_fd)` reads bounded request headers through `\r\n\r\n`. Headers can span several `recv` calls. Preserve any body bytes received in the same read as the end of the headers.
+- Start a single 3-second receive deadline when `http_handle` begins. Use a monotonic clock and wait only for the remaining time before each receive; partial reads and retries must not reset the deadline. Apply it to headers and any expected body, not to `/lento` processing or response writes.
+- If the deadline expires before reception completes, attempt `408 Request Timeout` and return so the caller closes the connection, even if the response cannot be sent. If EOF arrives before the deadline with the request incomplete, attempt `400 Bad Request` instead.
 - Implement the routes in the README. Keep the five-second delay in the HTTP module. Include `Content-Length` and `Connection: close` in responses.
-- Return `0` after sending a complete response, including handled `400`, `404`, or `405` responses, or `-1` on failure. Do not close `client_fd`.
+- For `POST /echo`, require a single valid decimal `Content-Length` from 0 through 4096 bytes. Return `400` for a missing, duplicate, or malformed length, or a body that ends early; return `413` for a valid length above the limit. Reject requests with `Transfer-Encoding` with `400`; chunked bodies are out of scope.
+- Read exactly the declared number of body bytes, including any already buffered, using additional `recv` calls if needed. Return `200` with those exact bytes and the matching response `Content-Length`. Treat the body as bytes, not a C string, and do not parse or store it.
+- On `405`, send `Allow: POST` for `/echo` or `Allow: GET` for `/` and `/lento`. Return `0` after sending a complete response (including error responses), or `-1` on I/O failure. Do not close `client_fd`.
 
 ### `feat/concurrencia` — `main.c`
 
@@ -26,4 +30,5 @@ Read [README.md](README.md) first. Check the current branch and working tree bef
 1. Start from the shared scaffold when it is available. Use its headers and stubs to work independently. If a contract or a shared file such as the `Makefile` needs to change, agree on it with the team first.
 2. Keep the diff within your assigned module. Do not rewrite another branch or merge or push without team authorization.
 3. Build in WSL2 with `make` once the scaffold is available. For TCP, check local connections with `nc`; for HTTP, use `curl --http1.1 -v` to check status codes and headers; for concurrency, run the two-client comparison in the README. Use `ss` or `strace` if you need to inspect sockets or processes.
-4. In your handoff, record the files changed, commands actually run, their results, and anything you could not verify. Integrate in order: TCP → HTTP → concurrency, then repeat the two-client comparison on the integrated server.
+4. For POST, check that the echoed bytes and response length match, including an empty body, a body split across reads, and the 4096-byte limit. Check that invalid framing and oversized bodies are rejected and that the existing GET routes still behave as documented. Run both README demos in both modes. Check `408` for incomplete headers and for a partial body with the connection still open, including when bytes trickle in; check `400` for early EOF. Confirm `/lento` can finish after five seconds and a subsequent complete request is still served.
+5. In your handoff, record the files changed, commands actually run, their results, and anything you could not verify. Integrate in order: TCP → HTTP → concurrency, then repeat the two-client comparison on the integrated server.
