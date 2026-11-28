@@ -1,10 +1,10 @@
-# TCP: open a socket before listening
+# TCP: abrir un socket antes de ponerlo a escuchar
 
-The first step is to create and close an IPv4 TCP socket. This example is standalone: it does not use the shared scaffold or open a listening port.
+El primer paso es crear y cerrar un socket TCP sobre IPv4. Este ejemplo es independiente: no necesita la estructura compartida del proyecto ni pone un puerto a escuchar.
 
-## Step 1: create and close a socket
+## Paso 1: crear y cerrar un socket
 
-Save this example as `socket-demo.c` in a scratch directory:
+Guardá este ejemplo como `socket-demo.c` en una carpeta temporal:
 
 ```c
 #include <stdio.h>
@@ -27,23 +27,23 @@ int main(void) {
 }
 ```
 
-- `AF_INET` selects IPv4.
-- `SOCK_STREAM` asks for a byte stream. With protocol `0`, the OS selects the default for this combination: TCP.
-- On success, `socket()` returns a nonnegative file descriptor. On failure it returns `-1` and sets `errno`, which `perror()` uses to print the reason.
-- `close(fd)` releases the descriptor. The demo owns it; in the real module, a successful `tcp_listen()` will return the open descriptor to its caller.
+- `AF_INET` selecciona IPv4.
+- `SOCK_STREAM` pide un flujo de bytes. Con el protocolo `0`, el sistema operativo elige el predeterminado para esta combinación: TCP.
+- Si funciona, `socket()` devuelve un descriptor de archivo no negativo. Si falla, devuelve `-1` y establece `errno`, que `perror()` usa para mostrar el motivo.
+- `close(fd)` libera el descriptor. En esta demo, el programa se encarga de cerrarlo; en el módulo real, si `tcp_listen()` tiene éxito, devuelve el descriptor abierto a quien lo llamó.
 
-## Verify
+## Cómo verificarlo
 
 ```sh
 cc -std=c11 -Wall -Wextra -Werror socket-demo.c -o socket-demo
 ./socket-demo
 ```
 
-The example compiled and printed `Socket fd: 3`. The exact number can vary. This verifies creation and cleanup, not listening or accepting connections.
+El ejemplo compiló e imprimió `Socket fd: 3`. El número exacto puede variar. Esto verifica la creación y el cierre del socket, no la escucha ni la aceptación de conexiones.
 
-## Step 2: bind to a local address
+## Paso 2: asociar el socket a una dirección local
 
-`bind()` assigns a local IP address and port to the socket, but does not make it listen. Save this standalone example as `bind-demo.c` in a scratch directory:
+`bind()` le asigna al socket una dirección IP local y un puerto, pero no lo pone a escuchar. Guardá este ejemplo independiente como `bind-demo.c` en una carpeta temporal:
 
 ```c
 #include <arpa/inet.h>
@@ -91,20 +91,20 @@ int main(void) {
 }
 ```
 
-- `INADDR_LOOPBACK` represents `127.0.0.1`. `htonl()` puts the address and `htons()` puts the port in network byte order.
-- Port `0` asks the OS to choose a free port for the demo. `getsockname()` reads back the assigned address; `ntohs()` converts the port back for display. In `tcp_listen(port)`, use `htons(port)` instead.
-- `bind()` takes a generic socket address pointer, so we pass the IPv4 address with a cast and its size.
+- `INADDR_LOOPBACK` representa `127.0.0.1`. `htonl()` convierte la dirección al orden de bytes de red y `htons()` hace lo mismo con el puerto.
+- El puerto `0` le pide al sistema operativo que elija un puerto libre para la demo. `getsockname()` consulta la dirección y el puerto asignados; `ntohs()` convierte el puerto de vuelta para mostrarlo. En `tcp_listen(port)`, usá `htons(port)`.
+- `bind()` recibe un puntero genérico a una dirección de socket. Por eso le pasamos la dirección IPv4 con una conversión de tipo, junto con su tamaño.
 
 ```sh
 cc -std=c11 -Wall -Wextra -Werror bind-demo.c -o bind-demo
 ./bind-demo
 ```
 
-Expect `Bound to 127.0.0.1:<port>` with a nonzero port chosen by the OS. The demo closes the socket without calling `listen()`.
+La salida esperada es `Bound to 127.0.0.1:<port>`, con un puerto distinto de cero elegido por el sistema. La demo cierra el socket sin llamar a `listen()`.
 
-## Step 3: listen for connections
+## Paso 3: escuchar conexiones
 
-Copy `bind-demo.c` to `listen-demo.c`. After the successful `bind()` and before `getsockname()`, add:
+Copiá `bind-demo.c` a `listen-demo.c`. Después de que `bind()` tenga éxito y antes de `getsockname()`, agregá:
 
 ```c
     if (listen(fd, 8) == -1) {
@@ -114,7 +114,7 @@ Copy `bind-demo.c` to `listen-demo.c`. After the successful `bind()` and before 
     }
 ```
 
-Replace the `printf()` line with these lines, leaving `close(fd)` after them:
+Reemplazá la línea de `printf()` por estas líneas y dejá `close(fd)` después:
 
 ```c
     printf("Listening on %s:%u\n", ip, (unsigned)ntohs(addr.sin_port));
@@ -122,31 +122,31 @@ Replace the `printf()` line with these lines, leaving `close(fd)` after them:
     (void)getchar();
 ```
 
-`listen()` turns the socket into a listener. The `8` is the requested queue limit for connections waiting to be accepted, not a count of clients the program can serve. `getchar()` keeps the demo alive until you press Enter; it does not read from the socket.
+`listen()` pone el socket a escuchar. El `8` es el límite solicitado para la cola de conexiones pendientes de aceptación, no la cantidad total de clientes que el programa puede atender. `getchar()` mantiene la demo abierta hasta que presiones Enter; no lee del socket.
 
 ```sh
 cc -std=c11 -Wall -Wextra -Werror listen-demo.c -o listen-demo
 ./listen-demo
 ```
 
-In another terminal, run `nc -vz 127.0.0.1 PORT`, replacing `PORT` with the printed port. A successful connection shows the kernel is listening, even though the program has not called `accept()` yet. Press Enter in the first terminal to close the listener.
+Desde otra terminal, ejecutá `nc -vz 127.0.0.1 PORT` y reemplazá `PORT` por el puerto que mostró la demo. Si la conexión se establece, el núcleo está escuchando aunque el programa todavía no haya llamado a `accept()`. Presioná Enter en la primera terminal para cerrar el socket de escucha.
 
-## Step 4: implement the TCP module
+## Paso 4: implementar el módulo TCP
 
-[`tcp.h`](../tcp.h) exposes two functions; [`tcp.c`](../tcp.c) implements them:
+[`tcp.h`](../tcp.h) declara dos funciones; [`tcp.c`](../tcp.c) las implementa:
 
-1. `tcp_listen(port)` runs `socket()` → `bind()` → `listen()` and returns the listening descriptor. If `bind()` or `listen()` fails, it saves `errno` before closing the socket, then restores it so the caller sees the original failure.
-2. `tcp_accept(listener_fd)` calls `accept()` and returns a separate client descriptor. If a signal interrupts the call (`EINTR`), it retries; other errors go back to the caller. Passing `NULL` for the address arguments means the module does not request the peer's address.
+1. `tcp_listen(port)` ejecuta `socket()` → `bind()` → `listen()` y devuelve el descriptor de escucha. Si falla `bind()` o `listen()`, guarda `errno` antes de cerrar el socket y lo restaura para devolver el error original.
+2. `tcp_accept(listener_fd)` llama a `accept()` y devuelve un descriptor distinto para cada cliente. Si una señal interrumpe la llamada (`EINTR`), reintenta; si ocurre otro error, se lo devuelve a quien llamó. Al pasar `NULL` en los argumentos de dirección, el módulo no solicita la dirección del cliente.
 
-The caller owns both returned descriptors: close each client after serving it, and keep the listener open until shutdown. See the [module contract](../AGENTS.md).
+Quien llama a estas funciones es responsable de cerrar ambos descriptores: el de cada cliente al terminar de atenderlo y el de escucha cuando se detiene el servidor. Consultá el [contrato del módulo](../AGENTS.md).
 
-### Verification
+### Verificación
 
-A standalone C smoke test checked the loopback address and assigned port, confirmed an occupied port reports `EADDRINUSE`, connected two clients in succession and transferred one byte from each, and confirmed an invalid listener reports `EBADF`. The test compiled with `-std=c11 -Wall -Wextra -Werror`. It did not inject `EINTR`; the integrated build still needs the shared scaffold.
+Una prueba aislada en C verificó la dirección de loopback y el puerto asignado, confirmó que un puerto ocupado devuelve `EADDRINUSE`, conectó dos clientes consecutivos y transfirió un byte desde cada uno, y confirmó que un descriptor de escucha inválido devuelve `EBADF`. La prueba se compiló con `-std=c11 -Wall -Wextra -Werror`. No se provocó un `EINTR`; para compilar el servidor integrado todavía se necesita la estructura compartida.
 
-### Manual demo: accept two clients
+### Demo manual: aceptar dos clientes
 
-In terminal A, from the repository root, create a temporary driver. Copy the entire block, including the final `EOF` on its own line with no leading spaces:
+En la terminal A, desde la raíz del repositorio, creá un programa temporal de prueba. Copiá el bloque entero, incluido el `EOF` final, que debe quedar solo en su línea y sin espacios adelante:
 
 ```sh
 tmp=$(mktemp -d)
@@ -181,16 +181,16 @@ int main(void)
 EOF
 ```
 
-Compile the driver with the actual TCP module and leave it running after it prints `Ready`:
+Compilá el programa de prueba con el módulo TCP y dejalo en ejecución cuando imprima `Ready`:
 
 ```sh
 cc -std=c11 -Wall -Wextra -Werror -I. "$tmp/tcp-demo.c" tcp.c -o "$tmp/demo" &&
   "$tmp/demo"
 ```
 
-If you see `tcp_listen: Address already in use`, leave the existing process alone or stop it if it is your previous demo. To use a different port, change `8080` in both the driver and the `nc` command, then recompile.
+Si ves `tcp_listen: Address already in use`, no detengas el proceso que ya está usando el puerto salvo que sea tu demo anterior. Para usar otro puerto, cambiá `8080` tanto en el programa de prueba como en el comando `nc` y volvé a compilar.
 
-In terminal B, open two successive connections. Redirecting standard input keeps `nc` from reading the keyboard:
+En la terminal B, abrí dos conexiones consecutivas. La redirección de la entrada estándar evita que `nc` lea del teclado:
 
 ```sh
 for i in 1 2; do
@@ -199,11 +199,11 @@ for i in 1 2; do
 done
 ```
 
-Expected output:
+Salida esperada:
 
 ```text
 Connection 1: TCP OK
 Connection 2: TCP OK
 ```
 
-The second reply shows that closing the first client did not close the listener. Stop the demo with Ctrl+C in terminal A. This checks TCP only; it does not send an HTTP request.
+La segunda respuesta muestra que cerrar la primera conexión no cerró el socket de escucha. Detené la demo con Ctrl+C en la terminal A. Esta prueba solo verifica TCP; no envía ninguna solicitud HTTP.

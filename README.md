@@ -1,53 +1,53 @@
-# HTTP/1.1 Systems lab
+# Laboratorio HTTP/1.1
 
-This three-person project builds a small HTTP/1.1 server in C, without frameworks, on local IPv4 TCP. The goal is to show how sockets, HTTP, and processes work together, and to compare sequential handling with one child process per connection. Run and test the server inside **WSL2 (Linux)**.
+Este proyecto de tres personas construye un servidor HTTP/1.1 pequeño en C, sin frameworks, sobre TCP local con IPv4. El objetivo es mostrar cómo se combinan los sockets, HTTP y los procesos, y comparar la atención secuencial con un proceso hijo por conexión. Ejecutá y probá el servidor dentro de **WSL2 (Linux)**.
 
-## Who builds what
+## Quién hace qué
 
-| Person | Branch | Files | Responsibility |
+| Persona | Rama | Archivos | Responsabilidad |
 | --- | --- | --- | --- |
-| 1 — TCP | `feat/tcp` | `tcp.c`, `tcp.h` | Open a listening socket on `127.0.0.1`, accept connections, and handle socket errors. |
-| 2 — HTTP | `feat/http` | `http.c`, `http.h` | Parse requests, route `GET` and `POST`, and read and echo the bounded POST body. |
-| 3 — Concurrency | `feat/concurrencia` | `main.c` | Connect the TCP and HTTP modules, implement sequential and fork-per-connection modes, and manage descriptors and child processes. |
+| 1 — TCP | `feat/tcp` | `tcp.c`, `tcp.h` | Abrir un socket de escucha en `127.0.0.1`, aceptar conexiones y manejar errores de socket. |
+| 2 — HTTP | `feat/http` | `http.c`, `http.h` | Interpretar solicitudes, enrutar `GET` y `POST`, y leer y devolver el cuerpo acotado de `POST`. |
+| 3 — Concurrencia | `feat/concurrencia` | `main.c` | Conectar los módulos TCP y HTTP, implementar los modos secuencial y de un proceso hijo por conexión, y gestionar los descriptores y los procesos hijos. |
 
-## What the server does
+## Qué hace el servidor
 
-| Request | Expected result |
+| Solicitud | Resultado esperado |
 | --- | --- |
 | `GET /` | `200 OK` |
-| `GET /lento` | Waits five seconds, then returns `200 OK`. |
-| `GET /items/42` | `200 OK` with `Item 42`. |
-| `GET /items/42?detalle=1` | `200 OK` with `Item 42 — vista detallada`. |
-| `POST /echo` | `200 OK` with the exact request body (up to 4 KiB, with `Content-Length`). |
-| Unknown path | `404 Not Found` |
-| Unsupported method on a known path | `405 Method Not Allowed`, with `Allow` listing the method supported by that path. |
+| `GET /lento` | Espera cinco segundos y devuelve `200 OK`. |
+| `GET /items/42` | `200 OK` con `Item 42`. |
+| `GET /items/42?detalle=1` | `200 OK` con `Item 42 — vista detallada`. |
+| `POST /echo` | `200 OK` con el cuerpo exacto de la solicitud (hasta 4 KiB, con `Content-Length`). |
+| Ruta desconocida | `404 Not Found` |
+| Método no admitido en una ruta conocida | `405 Method Not Allowed`, con `Allow` indicando el método admitido para esa ruta. |
 
-Each connection serves one request. The server has a single **3-second receive deadline** for the headers and any expected body, starting when it begins handling the connection. If the deadline expires, it sends `408 Request Timeout` if it can still write, then closes the connection. If the client ends its request stream before the deadline with bytes still missing, the server returns `400 Bad Request` if it can still write. The five-second `/lento` delay starts after reception and does not count toward the deadline. Responses include `Content-Length` and `Connection: close`. TLS, HTTP/2, file serving, and a frontend are out of scope.
+Cada conexión atiende una sola solicitud. El servidor dispone de un **plazo único de 3 segundos de recepción** para los encabezados y el cuerpo, si lo hay. El plazo empieza cuando comienza a atender la conexión. Si se agota, envía `408 Request Timeout` si todavía puede escribir, y luego cierra la conexión. Si el cliente termina de enviar antes del plazo y faltan bytes, el servidor devuelve `400 Bad Request` si todavía puede escribir. La demora de cinco segundos de `/lento` empieza después de la recepción y no cuenta para ese plazo. Las respuestas incluyen `Content-Length` y `Connection: close`. TLS, HTTP/2, el servicio de archivos y un frontend quedan fuera de alcance.
 
-## Build and demo
+## Compilación y demostración
 
-The integration plan starts from a shared `main` with a `Makefile`, headers, and compilable stubs. Integrate **TCP → HTTP → concurrency**. Once the scaffold is available, build with `make` from a WSL2 shell and use the invocation documented by the integrated code.
+El plan de integración parte de una rama `main` compartida con un `Makefile`, archivos de cabecera e implementaciones mínimas compilables. Integrá en este orden: **TCP → HTTP → concurrencia**. Cuando esa estructura esté disponible, compilá con `make` desde una terminal WSL2 y ejecutá el servidor como indique el código integrado.
 
-With the server running, set `PORT` to the port you started it on. From another WSL2 shell:
+Con el servidor en ejecución, asigná a `PORT` el puerto que elegiste al iniciarlo. Desde otra terminal WSL2:
 
 ```sh
 curl --http1.1 -v "http://127.0.0.1:${PORT}/"
 curl --http1.1 -i --data-binary 'hello from WSL2' "http://127.0.0.1:${PORT}/echo"
 ```
 
-The second command sends a `POST` and should return `200 OK` with `hello from WSL2` as the response body. The server does not store or interpret that body.
+El segundo comando envía un `POST` y debería devolver `200 OK` con `hello from WSL2` como cuerpo de la respuesta. El servidor no almacena ni interpreta ese cuerpo.
 
-### Path and query parameters
+### Parámetros de ruta y de consulta
 
 ```sh
 curl --http1.1 -i "http://127.0.0.1:${PORT}/items/42?detalle=1"
 ```
 
-In `/items/:id`, `42` is the path parameter and must contain only ASCII digits. `detalle` is an optional query parameter; its only supported value is `1`. For example, `/items/abc?detalle=1` and `/items/42?detalle=abc` return `400 Bad Request`, while `/items/42/extra?detalle=1` returns `404 Not Found`. Both views are generated without a database.
+En `/items/:id`, `42` es el parámetro de ruta y solo puede contener dígitos ASCII. `detalle` es un parámetro de consulta opcional cuyo único valor permitido es `1`. Por ejemplo, `/items/abc?detalle=1` y `/items/42?detalle=abc` devuelven `400 Bad Request`, mientras que `/items/42/extra?detalle=1` devuelve `404 Not Found`. Las dos vistas se generan sin base de datos.
 
-### Demo 1: concurrency with complete requests
+### Demo 1: concurrencia con solicitudes completas
 
-In terminal A, run the first command. While it waits, run the second in terminal B. Set `PORT` in both terminals and repeat in both modes.
+En la terminal A, ejecutá el primer comando. Mientras espera, ejecutá el segundo en la terminal B. Definí `PORT` en ambas terminales y repetí la prueba en ambos modos.
 
 ```sh
 # Terminal A
@@ -56,17 +56,17 @@ curl -sS -o /dev/null -w '/lento: %{time_total}s\n' "http://127.0.0.1:${PORT}/le
 curl -sS -o /dev/null -w '/: %{time_total}s\n' "http://127.0.0.1:${PORT}/"
 ```
 
-In sequential mode, `/` waits for `/lento`; in fork mode, `/` can finish first. Compare completion order, not exact timings.
+En modo secuencial, `/` espera a que termine `/lento`; en el modo con procesos hijos, `/` puede terminar primero. Compará el orden en que terminan las solicitudes, no los tiempos exactos.
 
-### Demo 2: incomplete request
+### Demo 2: solicitud incompleta
 
-In terminal A, announce 10 bytes, send only 3, and keep the input open past the deadline:
+En la terminal A, anunciá 10 bytes, enviá solo 3 y mantené abierta la entrada hasta después del plazo:
 
 ```sh
 { printf 'POST /echo HTTP/1.1\r\nHost: localhost\r\nContent-Length: 10\r\n\r\nabc'; sleep 6; } |
   nc 127.0.0.1 "$PORT"
 ```
 
-Repeat the terminal B `GET /` before the deadline expires. Expect `408` and connection closure for A. In sequential mode, B waits for A to time out; in fork mode, B can finish while A is still waiting.
+Repetí el `GET /` de la terminal B antes de que venza el plazo. En la terminal A deberías recibir `408` y ver que se cierra la conexión. En modo secuencial, B queda esperando a que venza el plazo de A; en el modo con procesos hijos, B puede terminar mientras A sigue esperando.
 
-See [AGENTS.md](AGENTS.md) for module contracts and the collaboration workflow.
+Consultá [AGENTS.md](AGENTS.md) para ver los contratos de los módulos y el flujo de colaboración.
