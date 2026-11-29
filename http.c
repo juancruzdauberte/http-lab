@@ -198,10 +198,13 @@ static int parse_decimal_size(const char *value, size_t *result)
             return 0;
         }
         unsigned int digit = (unsigned int)(*p - '0');
-        if (number > (SIZE_MAX - digit) / 10U) {
-            return 0;
+        if (number <= BODY_LIMIT) {
+            number = number * 10U + digit;
+            if (number > BODY_LIMIT) {
+                // Keep validating digits without accumulating an oversized value.
+                number = BODY_LIMIT + 1U;
+            }
         }
-        number = number * 10U + digit;
     }
     *result = number;
     return 1;

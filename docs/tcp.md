@@ -142,7 +142,7 @@ Quien llama a estas funciones es responsable de cerrar ambos descriptores: el de
 
 ### Verificación
 
-Una prueba aislada en C verificó la dirección de loopback y el puerto asignado, confirmó que un puerto ocupado devuelve `EADDRINUSE`, conectó dos clientes consecutivos y transfirió un byte desde cada uno, y confirmó que un descriptor de escucha inválido devuelve `EBADF`. La prueba se compiló con `-std=c11 -Wall -Wextra -Werror`. No se provocó un `EINTR`; para compilar el servidor integrado todavía se necesita la estructura compartida.
+Una prueba aislada en C verificó la dirección de loopback y el puerto asignado, confirmó que un puerto ocupado devuelve `EADDRINUSE`, conectó dos clientes consecutivos y transfirió un byte desde cada uno, y confirmó que un descriptor de escucha inválido devuelve `EBADF`. La prueba se compiló con `-std=c11 -Wall -Wextra -Werror`. No se provocó un `EINTR`. Para compilar y probar el servidor integrado, seguí la [guía de pruebas](pruebas.md).
 
 ### Demo manual: aceptar dos clientes
 

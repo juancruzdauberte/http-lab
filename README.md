@@ -26,7 +26,14 @@ Cada conexión atiende una sola solicitud. El servidor dispone de un **plazo ún
 
 ## Compilación y demostración
 
-El plan de integración parte de una rama `main` compartida con un `Makefile`, archivos de cabecera e implementaciones mínimas compilables. Integrá en este orden: **TCP → HTTP → concurrencia**. Cuando esa estructura esté disponible, compilá con `make` desde una terminal WSL2 y ejecutá el servidor como indique el código integrado.
+Los módulos TCP, HTTP y concurrencia ya están integrados. Desde la raíz del proyecto, en WSL2, compilá y arrancá el servidor:
+
+```sh
+make
+./servidor 8080 secuencial
+```
+
+Para repetir las pruebas en modo concurrente, detenelo con Ctrl+C y ejecutá `./servidor 8080 fork`. En los ejemplos usá `PORT=8080` si no cambiaste el puerto. Consultá el [índice de documentación](docs/README.md) para ver la compilación, las pruebas completas y la arquitectura.
 
 Con el servidor en ejecución, asigná a `PORT` el puerto que elegiste al iniciarlo. Desde otra terminal WSL2:
 
